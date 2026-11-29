@@ -47,7 +47,6 @@
 | L19 | 페이지네이션이 없는 목록 API | 낮음 | 일부 필요 |
 | L20 | 탈퇴 뒤에도 열려 있던 WebSocket 세션으로 메시지를 보낼 수 있음 | 낮음 | 불필요 |
 | L22 | 일부 cascade 삭제가 행을 전부 읽은 뒤 하나씩 지움 | 낮음 | 불필요 |
-| L23 | 쓰이지 않는 인덱스 `idx_messages_receiver_read` | 낮음 | 불필요 |
 | L24 | Spring MVC 예외 응답이 내부 클래스명을 노출하거나 원인을 버림 | 낮음 | 불필요 |
 | L26 | `Recruitment.status`의 `final`로 기동 시 Hibernate 경고 | 낮음 | 불필요 |
 | L27 | 테스트가 통합 테스트 위주이고 테스트가 없는 기능이 있음 | 낮음 | 불필요 |
@@ -341,14 +340,6 @@
 - **문제**: 이름으로 만든 삭제 메서드(derived delete)는 대상 엔티티를 모두 읽어 영속성 컨텍스트에 올린 뒤 하나씩 지운다. 같은 리스너의 다른 cascade 삭제는 대부분 native 벌크 DELETE다.
 - **영향**: 좋아요가 수천 개인 모집글을 지우거나 알림이 많은 사용자가 탈퇴하면 한 트랜잭션에서 수천 개를 읽고 지운다.
 - **권장 방향**: 주변 쿼리처럼 `@Modifying` native DELETE로 바꾼다. 좋아요 카운터 갱신과의 순서(`LikeCascadeListener`)는 그대로 유지한다.
-- **프론트**: 불필요
-
-### L23. 쓰이지 않는 인덱스 `idx_messages_receiver_read`
-
-- **위치**: `Message` 엔티티, `V1__init.sql`
-- **문제**: `(receiver_id, read_at)` 조건으로 조회하는 쿼리가 없다. 읽음 처리는 `(sender_id, receiver_id)` 인덱스를 쓰고, `receiver_id`로 시작하는 조회는 `idx_messages_receiver_sender`가 맡는다.
-- **영향**: 메시지 저장과 읽음 처리(`read_at` 갱신)마다 인덱스 갱신 비용만 든다.
-- **권장 방향**: 새 마이그레이션으로 지우고 엔티티의 `@Table(indexes)`에서도 뺀다.
 - **프론트**: 불필요
 
 ### L24. Spring MVC 예외 응답이 내부 클래스명을 노출하거나 원인을 버림
