@@ -38,6 +38,7 @@ import io.waggle.waggleapiserver.domain.term.UserTermAgreement
 import io.waggle.waggleapiserver.domain.term.repository.UserTermAgreementRepository
 import io.waggle.waggleapiserver.domain.user.User
 import io.waggle.waggleapiserver.domain.user.enums.Position
+import io.waggle.waggleapiserver.domain.user.enums.Skill
 import io.waggle.waggleapiserver.domain.user.repository.UserRepository
 import io.waggle.waggleapiserver.domain.user.service.UserService
 import org.junit.jupiter.api.AfterEach
@@ -199,6 +200,7 @@ abstract class CascadeIntegrationTestSupport : IntegrationTestSupport() {
                 position = Position.BACKEND,
                 count = 1,
                 postId = postId,
+                skills = mutableSetOf(Skill.AWS),
             ),
         )
 

@@ -20,8 +20,8 @@ class PostServiceCascadeTest : CascadeIntegrationTestSupport() {
 
         val post = createPost(owner.id, team.id)
         val sibling = createPost(owner.id, team.id)
-        createRecruitment(post.id)
-        createRecruitment(sibling.id)
+        val recruitment = createRecruitment(post.id)
+        val siblingRecruitment = createRecruitment(sibling.id)
         val application = createApplication(team.id, post.id, applicant.id)
         createApplicationRead(application.id, owner.id)
         createBookmark(bookmarker.id, post.id, BookmarkType.POST)
@@ -45,12 +45,15 @@ class PostServiceCascadeTest : CascadeIntegrationTestSupport() {
         ).isZero()
         assertThat(count("SELECT COUNT(*) FROM application_reads WHERE deleted_at IS NULL")).isZero()
         assertThat(count("SELECT COUNT(*) FROM recruitments WHERE post_id = ?", post.id)).isZero()
+        assertThat(count("SELECT COUNT(*) FROM recruitment_skills WHERE recruitment_id = ?", recruitment.id)).isZero()
         assertThat(count("SELECT COUNT(*) FROM bookmarks WHERE target_id = ? AND type = 'POST'", post.id)).isZero()
         assertThat(count("SELECT COUNT(*) FROM notifications WHERE post_id = ?", post.id)).isZero()
 
         // 형제 게시글 보존
         assertThat(count("SELECT COUNT(*) FROM posts WHERE id = ? AND deleted_at IS NULL", sibling.id)).isEqualTo(1L)
         assertThat(count("SELECT COUNT(*) FROM recruitments WHERE post_id = ?", sibling.id)).isEqualTo(1L)
+        assertThat(count("SELECT COUNT(*) FROM recruitment_skills WHERE recruitment_id = ?", siblingRecruitment.id))
+            .isEqualTo(1L)
         assertThat(count("SELECT COUNT(*) FROM notifications WHERE post_id = ?", sibling.id)).isEqualTo(1L)
     }
 
