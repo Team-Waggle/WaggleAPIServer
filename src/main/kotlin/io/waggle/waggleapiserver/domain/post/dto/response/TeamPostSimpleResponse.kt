@@ -30,7 +30,7 @@ data class TeamPostSimpleResponse(
     @Schema(description = "지원자 수 (팀 멤버만 조회 가능)")
     val applicantCount: Int? = null,
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    @Schema(description = "안 읽은 지원자 수 (팀 멤버만 조회 가능)")
+    @Schema(description = "안 읽은 지원자 수 (팀 관리자 이상만 조회 가능)")
     val unreadApplicationCount: Int? = null,
     @Schema(description = "모집 마감일. 그날 24시(KST)까지 모집. 미지정 시 무기한", example = "2026-09-30")
     val deadline: LocalDate?,

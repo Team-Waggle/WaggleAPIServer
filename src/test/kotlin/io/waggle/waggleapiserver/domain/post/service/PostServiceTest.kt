@@ -67,6 +67,33 @@ class PostServiceTest : CascadeIntegrationTestSupport() {
     }
 
     @Test
+    fun `팀 모집글 목록의 안 읽은 지원서 수는 MANAGER 이상에게만 내려간다`() {
+        val leader = createUser("leader")
+        val manager = createUser("manager")
+        val member = createUser("member")
+        val applicant = createUser("applicant")
+        val outsider = createUser("outsider")
+        val team = createTeam(leader.id)
+        createMember(leader.id, team.id, MemberRole.LEADER)
+        createMember(manager.id, team.id, MemberRole.MANAGER)
+        createMember(member.id, team.id, MemberRole.MEMBER)
+        val post = createPost(leader.id, team.id)
+        createApplication(team.id, post.id, applicant.id)
+
+        val leaderView = postService.getTeamPosts(team.id, leader).single()
+        val managerView = postService.getTeamPosts(team.id, manager).single()
+        val memberView = postService.getTeamPosts(team.id, member).single()
+        val outsiderView = postService.getTeamPosts(team.id, outsider).single()
+
+        assertThat(leaderView.unreadApplicationCount).isEqualTo(1)
+        assertThat(managerView.unreadApplicationCount).isEqualTo(1)
+        assertThat(memberView.applicantCount).isEqualTo(1)
+        assertThat(memberView.unreadApplicationCount).isNull()
+        assertThat(outsiderView.applicantCount).isNull()
+        assertThat(outsiderView.unreadApplicationCount).isNull()
+    }
+
+    @Test
     fun `팀을 떠난 작성자는 자기 모집글을 수정하거나 삭제할 수 없다`() {
         val leader = createUser("leader")
         val author = createUser("author")

@@ -277,8 +277,10 @@ class PostService(
             }
         val pendingViewCountByPostId = postViewService.getPendingViewCountByPostId(postIds)
 
-        val isMember =
-            user?.let { memberRepository.existsByUserIdAndTeamId(it.id, teamId) } ?: false
+        val member = user?.let { memberRepository.findByUserIdAndTeamId(it.id, teamId) }
+        val isMember = member != null
+        // 지원서를 여는 API가 MANAGER 이상이라 일반 멤버에겐 모든 지원서가 계속 안 읽음으로 세어짐
+        val isManager = member != null && member.role.level >= MemberRole.MANAGER.level
 
         val applicantCountByPostId =
             if (isMember && postIds.isNotEmpty()) {
@@ -290,9 +292,9 @@ class PostService(
             }
 
         val unreadApplicationCountByPostId =
-            if (isMember && postIds.isNotEmpty()) {
+            if (isManager && postIds.isNotEmpty()) {
                 applicationRepository
-                    .countUnreadApplicationsGroupByPostId(user.id, postIds)
+                    .countUnreadApplicationsGroupByPostId(member.userId, postIds)
                     .associate { it.postId to it.unreadCount.toInt() }
             } else {
                 emptyMap()
@@ -307,23 +309,14 @@ class PostService(
                     )
             val recruitments =
                 (recruitmentsByPostId[post.id] ?: emptyList()).map { RecruitmentResponse.from(it) }
-            val (applicantCount, unreadApplicationCount) =
-                if (isMember) {
-                    (
-                        applicantCountByPostId[post.id]
-                            ?: 0
-                    ) to (unreadApplicationCountByPostId[post.id] ?: 0)
-                } else {
-                    null to null
-                }
             TeamPostSimpleResponse.of(
                 post,
                 UserSimpleResponse.from(author),
                 recruitments,
                 commentCountByPostId[post.id] ?: 0,
                 post.viewCount + (pendingViewCountByPostId[post.id] ?: 0),
-                applicantCount,
-                unreadApplicationCount,
+                if (isMember) applicantCountByPostId[post.id] ?: 0 else null,
+                if (isManager) unreadApplicationCountByPostId[post.id] ?: 0 else null,
             )
         }
     }
