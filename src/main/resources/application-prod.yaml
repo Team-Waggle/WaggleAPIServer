@@ -1,4 +1,6 @@
 app:
+  cookie:
+    secure: true
   cors:
     # app.waggle.lol 은 서빙하는 도메인이 아니라 안드로이드 앱 웹뷰의 가상 origin
     # api 와 같은 waggle.lol 사이트여야 SameSite=Lax 리프레시 쿠키가 실림
