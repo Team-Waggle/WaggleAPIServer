@@ -47,7 +47,6 @@
 | L19 | 페이지네이션이 없는 목록 API | 낮음 | 일부 필요 |
 | L20 | 탈퇴 뒤에도 열려 있던 WebSocket 세션으로 메시지를 보낼 수 있음 | 낮음 | 불필요 |
 | L22 | 일부 cascade 삭제가 행을 전부 읽은 뒤 하나씩 지움 | 낮음 | 불필요 |
-| L23 | 쓰이지 않는 인덱스 `idx_messages_receiver_read` | 낮음 | 불필요 |
 | L24 | Spring MVC 예외 응답이 내부 클래스명을 노출하거나 원인을 버림 | 낮음 | 불필요 |
 | L26 | `Recruitment.status`의 `final`로 기동 시 Hibernate 경고 | 낮음 | 불필요 |
 | L27 | 테스트가 통합 테스트 위주이고 테스트가 없는 기능이 있음 | 낮음 | 불필요 |
@@ -67,6 +66,7 @@
 | R1 | 삭제 cascade가 동기 이벤트 리스너라 실행 순서가 코드에 드러나지 않음 | 참고 | - |
 | R2 | 값 채우기와 코드 전환을 한 마이그레이션에 묶는 방식은 중단 배포 전제 | 참고 | - |
 | R3 | 알림 생성은 best-effort라 실패하면 유실됨 | 참고 | - |
+| R4 | 메시지 읽음 처리는 대화 한 방향의 메시지를 전부 훑음 | 참고 | - |
 
 ---
 
@@ -343,14 +343,6 @@
 - **권장 방향**: 주변 쿼리처럼 `@Modifying` native DELETE로 바꾼다. 좋아요 카운터 갱신과의 순서(`LikeCascadeListener`)는 그대로 유지한다.
 - **프론트**: 불필요
 
-### L23. 쓰이지 않는 인덱스 `idx_messages_receiver_read`
-
-- **위치**: `Message` 엔티티, `V1__init.sql`
-- **문제**: `(receiver_id, read_at)` 조건으로 조회하는 쿼리가 없다. 읽음 처리는 `(sender_id, receiver_id)` 인덱스를 쓰고, `receiver_id`로 시작하는 조회는 `idx_messages_receiver_sender`가 맡는다.
-- **영향**: 메시지 저장과 읽음 처리(`read_at` 갱신)마다 인덱스 갱신 비용만 든다.
-- **권장 방향**: 새 마이그레이션으로 지우고 엔티티의 `@Table(indexes)`에서도 뺀다.
-- **프론트**: 불필요
-
 ### L24. Spring MVC 예외 응답이 내부 클래스명을 노출하거나 원인을 버림
 
 - **위치**: `GlobalExceptionHandler`의 `handleExceptionInternal`, `handleMethodArgumentNotValid`
@@ -544,3 +536,12 @@
 - **정해진 것**: 알림 생성이 주 로직을 실패시키면 안 되므로 비동기 best-effort로 처리하고, 드문 유실은 허용한다. 결제처럼 반드시 전달해야 하는 기능이 아니다.
 - **다시 볼 시점**: 푸시 알림처럼 놓치면 안 되는 알림이 생길 때. 그때는 주 트랜잭션에서 outbox 테이블에 한 줄을 남기고 스케줄러가 재시도하며 처리하는 Transactional Outbox를 쓴다.
 - **주의**: 삭제 cascade 리스너는 `@EventListener` + `@Transactional(MANDATORY)` 동기 방식이라 이 문제가 없다. 알림 **생성** 경로에만 해당한다.
+
+### R4. 메시지 읽음 처리는 대화 한 방향의 메시지를 전부 훑음
+
+- **위치**: `MessageRepository`의 `markAllAsRead`, `findLastReadMessageId`
+- **문제**: 두 쿼리 모두 `read_at` 조건이 있지만 인덱스는 `(sender_id, receiver_id)`까지라, 그 방향의 메시지를 전부 읽고 `read_at`을 행마다 확인한다.
+- **영향**: 대화가 수백 건 규모인 지금은 1ms 미만이다.
+- **정해진 것**: `read_at`을 포함한 인덱스는 메시지 저장과 읽음 처리마다 갱신 비용이 들어 미리 만들지 않는다.
+- **다시 볼 시점**: 한 대화의 한 방향 메시지가 수천 건 단위로 쌓여 읽음 처리가 느려질 때. 그때는 `(sender_id, receiver_id, read_at)` 인덱스를 **새로 추가**한다.
+- **주의**: 기존 `idx_messages_sender_receiver`를 `(sender_id, receiver_id, read_at)`로 바꾸면 인덱스 안의 순서가 `id`가 아니게 되어 대화 조회(`findMessageHistoryBefore/After`)가 다시 filesort 한다.
