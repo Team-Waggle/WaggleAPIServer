@@ -57,5 +57,7 @@ interface RecruitmentRepository : JpaRepository<Recruitment, Long> {
     )
     fun deleteByPostTeamId(teamId: Long)
 
+    @Modifying
+    @Query("DELETE FROM recruitments WHERE post_id = :postId", nativeQuery = true)
     fun deleteByPostId(postId: Long)
 }

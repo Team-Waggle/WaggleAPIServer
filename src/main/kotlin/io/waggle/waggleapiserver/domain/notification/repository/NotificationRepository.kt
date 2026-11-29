@@ -65,6 +65,14 @@ interface NotificationRepository : JpaRepository<Notification, Long> {
     )
     fun markAllAsRead(userId: UUID)
 
+    @Modifying
+    @Query(
+        """
+        DELETE FROM notifications
+        WHERE user_id = :userId
+        """,
+        nativeQuery = true,
+    )
     fun deleteByUserId(userId: UUID)
 
     @Modifying

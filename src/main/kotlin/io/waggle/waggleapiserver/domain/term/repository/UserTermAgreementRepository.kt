@@ -42,5 +42,7 @@ interface UserTermAgreementRepository : JpaRepository<UserTermAgreement, Long> {
         termId: Long,
     )
 
+    @Modifying
+    @Query("DELETE FROM user_term_agreements WHERE user_id = :userId", nativeQuery = true)
     fun deleteByUserId(userId: UUID)
 }
