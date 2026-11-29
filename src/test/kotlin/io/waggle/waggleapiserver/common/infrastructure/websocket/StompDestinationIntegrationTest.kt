@@ -120,6 +120,23 @@ class StompDestinationIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM messages", Long::class.java)).isZero()
     }
 
+    @Test
+    fun `탈퇴한 사용자가 열어 둔 세션으로 보낸 메시지는 저장되지 않는다`() {
+        val sender = createUser("sender")
+        val receiver = createUser("receiver")
+        val senderSession = connect(sender)
+        val errors = subscribe(senderSession, "/user/queue/errors")
+        jdbcTemplate.update(
+            "UPDATE users SET deleted_at = UTC_TIMESTAMP(6) WHERE id = UUID_TO_BIN(?)",
+            sender.id.toString(),
+        )
+
+        senderSession.send("/app/message/send", sendBody(receiver.id, "after deactivation"))
+
+        assertThat(errors.poll(5, TimeUnit.SECONDS)?.get("code")?.asString()).isEqualTo("ENTITY_NOT_FOUND")
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM messages", Long::class.java)).isZero()
+    }
+
     private fun createUser(name: String): User =
         userRepository.save(
             User(

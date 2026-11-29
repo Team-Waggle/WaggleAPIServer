@@ -36,6 +36,11 @@ class MessageService(
             throw BusinessException(ErrorCode.INVALID_INPUT_VALUE, "Cannot send a message to yourself")
         }
 
+        // WebSocket 인증은 연결 시점에만 해서 탈퇴 뒤에도 열려 있던 세션으로 전송이 들어옴
+        if (!userRepository.existsById(senderId)) {
+            throw BusinessException(ErrorCode.ENTITY_NOT_FOUND, "Sender not found: $senderId")
+        }
+
         if (!userRepository.existsById(receiverId)) {
             throw BusinessException(ErrorCode.ENTITY_NOT_FOUND, "Receiver not found: $receiverId")
         }
