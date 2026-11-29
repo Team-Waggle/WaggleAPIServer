@@ -48,8 +48,18 @@ interface BookmarkRepository : JpaRepository<Bookmark, BookmarkId> {
         userId: UUID,
     ): Int
 
+    @Modifying
+    @Query("DELETE FROM bookmarks WHERE user_id = :userId", nativeQuery = true)
     fun deleteByIdUserId(userId: UUID)
 
+    @Modifying
+    @Query(
+        """
+        DELETE FROM bookmarks
+        WHERE target_id = :targetId AND type = :#{#type.name()}
+        """,
+        nativeQuery = true,
+    )
     fun deleteByIdTargetIdAndIdType(
         targetId: Long,
         type: BookmarkType,

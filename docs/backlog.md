@@ -46,7 +46,6 @@
 | L17 | 팀 모집글 목록의 안 읽은 지원서 수가 일반 멤버에게도 내려감 | 낮음 | 불필요 |
 | L19 | 페이지네이션이 없는 목록 API | 낮음 | 일부 필요 |
 | L20 | 탈퇴 뒤에도 열려 있던 WebSocket 세션으로 메시지를 보낼 수 있음 | 낮음 | 불필요 |
-| L22 | 일부 cascade 삭제가 행을 전부 읽은 뒤 하나씩 지움 | 낮음 | 불필요 |
 | L24 | Spring MVC 예외 응답이 내부 클래스명을 노출하거나 원인을 버림 | 낮음 | 불필요 |
 | L26 | `Recruitment.status`의 `final`로 기동 시 Hibernate 경고 | 낮음 | 불필요 |
 | L27 | 테스트가 통합 테스트 위주이고 테스트가 없는 기능이 있음 | 낮음 | 불필요 |
@@ -333,14 +332,6 @@
 - **문제**: 사용자 식별은 연결할 때 한 번만 하고, 메시지를 보낼 때 발신자가 아직 활성인지 확인하지 않는다. 탈퇴 처리에서 WebSocket 세션을 정리하지 않는다.
 - **영향**: 탈퇴한 뒤에도 열려 있던 앱 화면에서 메시지를 보내면 저장되고, 받는 쪽 대화 목록에 이름이 빈 상대가 생긴다. 실시간 전달은 발신자 조회 실패로 깨진다.
 - **권장 방향**: `sendMessage`에 발신자 존재 확인을 넣는다. 세션 강제 종료는 범위가 커서 선택 사항이다.
-- **프론트**: 불필요
-
-### L22. 일부 cascade 삭제가 행을 전부 읽은 뒤 하나씩 지움
-
-- **위치**: `NotificationRepository.deleteByUserId`, `LikeRepository.deleteByIdTypeAndIdTargetId`, `deleteByIdUserId`, `BookmarkRepository.deleteByIdUserId`, `deleteByIdTargetIdAndIdType`, `RecruitmentRepository.deleteByPostId`, `UserTermAgreementRepository.deleteByUserId`
-- **문제**: 이름으로 만든 삭제 메서드(derived delete)는 대상 엔티티를 모두 읽어 영속성 컨텍스트에 올린 뒤 하나씩 지운다. 같은 리스너의 다른 cascade 삭제는 대부분 native 벌크 DELETE다.
-- **영향**: 좋아요가 수천 개인 모집글을 지우거나 알림이 많은 사용자가 탈퇴하면 한 트랜잭션에서 수천 개를 읽고 지운다.
-- **권장 방향**: 주변 쿼리처럼 `@Modifying` native DELETE로 바꾼다. 좋아요 카운터 갱신과의 순서(`LikeCascadeListener`)는 그대로 유지한다.
 - **프론트**: 불필요
 
 ### L24. Spring MVC 예외 응답이 내부 클래스명을 노출하거나 원인을 버림
