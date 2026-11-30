@@ -5,19 +5,24 @@ import io.waggle.waggleapiserver.common.infrastructure.discord.DiscordErrorConte
 import io.waggle.waggleapiserver.common.infrastructure.discord.DiscordWebhookClient
 import jakarta.servlet.http.HttpServletRequest
 import org.hibernate.exception.ConstraintViolationException
+import org.springframework.beans.TypeMismatchException
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.ServletWebRequest
 import org.springframework.web.context.request.WebRequest
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
+import tools.jackson.databind.DatabindException
+import tools.jackson.databind.exc.InvalidNullException
 
 @RestControllerAdvice
 class GlobalExceptionHandler(
@@ -115,7 +120,13 @@ class GlobalExceptionHandler(
         val errors =
             e.bindingResult.allErrors.joinToString(", ") { error ->
                 val fieldName = (error as? FieldError)?.field ?: "unknown"
-                val errorMessage = error.defaultMessage ?: "validation failed"
+                // 타입 변환 실패의 기본 메시지에는 내부 클래스명이 들어 있음
+                val errorMessage =
+                    if (error.contains(TypeMismatchException::class.java)) {
+                        "invalid value"
+                    } else {
+                        error.defaultMessage ?: "validation failed"
+                    }
                 "$fieldName: $errorMessage"
             }
         val errorResponse =
@@ -139,6 +150,9 @@ class GlobalExceptionHandler(
     ): ResponseEntity<Any> {
         if (statusCode.is5xxServerError) {
             logger.error("Spring MVC exception occurred: ${e.javaClass.simpleName}", e)
+            (request as? ServletWebRequest)?.let {
+                discordWebhookClient?.send(DiscordErrorContext.fromHttp(it.request, e))
+            }
         } else {
             logger.warn("Spring MVC exception occurred: ${e.javaClass.simpleName} - ${e.message}")
         }
@@ -148,10 +162,26 @@ class GlobalExceptionHandler(
                 status = statusCode.value(),
                 code = code,
                 message = (statusCode as? HttpStatus)?.reasonPhrase ?: "Request processing failed",
+                detail = (e as? HttpMessageNotReadableException)?.let { describeUnreadableBody(it) },
             )
         return ResponseEntity
             .status(statusCode)
             .headers(headers)
             .body(errorResponse)
+    }
+
+    // 예외 메시지에는 DTO 클래스명이 들어 있어 필드 경로만 꺼냄
+    private fun describeUnreadableBody(e: HttpMessageNotReadableException): String {
+        val cause = e.cause as? DatabindException
+        val field =
+            cause
+                ?.path
+                ?.joinToString("") { reference -> reference.propertyName?.let { ".$it" } ?: "[${reference.index}]" }
+                ?.removePrefix(".")
+        return when {
+            field.isNullOrEmpty() -> "Malformed JSON request"
+            cause is InvalidNullException -> "$field: required"
+            else -> "$field: invalid value"
+        }
     }
 }

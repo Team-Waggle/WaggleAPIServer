@@ -12,7 +12,10 @@ import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
+import org.springframework.http.converter.HttpMessageNotWritableException
 import org.springframework.mock.web.MockHttpServletRequest
+import org.springframework.web.HttpMediaTypeNotSupportedException
+import org.springframework.web.context.request.ServletWebRequest
 import java.sql.SQLException
 
 class GlobalExceptionHandlerTest {
@@ -64,5 +67,23 @@ class GlobalExceptionHandlerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
         assertThat(response.body!!.code).isEqualTo(ErrorCode.INTERNAL_SERVER_ERROR.name)
         assertThat(mockingDetails(discordWebhookClient).invocations).hasSize(1)
+    }
+
+    @Test
+    fun `Spring MVC가 분류한 5xx도 알림을 보낸다`() {
+        val response =
+            handler.handleException(HttpMessageNotWritableException("Could not write JSON"), ServletWebRequest(request))
+
+        assertThat(response!!.statusCode).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
+        assertThat(mockingDetails(discordWebhookClient).invocations).hasSize(1)
+    }
+
+    @Test
+    fun `Spring MVC가 분류한 4xx는 알림을 보내지 않는다`() {
+        val response =
+            handler.handleException(HttpMediaTypeNotSupportedException("text/plain"), ServletWebRequest(request))
+
+        assertThat(response!!.statusCode).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+        verifyNoInteractions(discordWebhookClient)
     }
 }
