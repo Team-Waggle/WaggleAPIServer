@@ -2,6 +2,7 @@ package io.waggle.waggleapiserver.security.oauth2
 
 import io.waggle.waggleapiserver.common.exception.ErrorCode
 import io.waggle.waggleapiserver.domain.user.User
+import io.waggle.waggleapiserver.domain.user.repository.UserRepository
 import io.waggle.waggleapiserver.support.CascadeIntegrationTestSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -49,8 +50,37 @@ class CustomOAuth2UserServiceTest : CascadeIntegrationTestSupport() {
         assertThat(userRepository.findById(googleUser.id)).isPresent()
     }
 
+    @Test
+    fun `동시 첫 가입으로 먼저 저장된 계정과 겹치면 500 대신 로그인 실패로 처리한다`() {
+        val googleUser = createUser("google-user")
+        // 두 요청이 모두 조회를 통과한 뒤 한쪽이 먼저 커밋한 상황
+        val racingUserRepository =
+            object : UserRepository by userRepository {
+                override fun findByProviderAndProviderId(
+                    provider: String,
+                    providerId: String,
+                ): User? = null
+
+                override fun findByProviderAndProviderIdAndDeletedAtIsNotNull(
+                    provider: String,
+                    providerId: String,
+                ): User? = null
+
+                override fun existsByEmail(email: String): Boolean = false
+            }
+
+        assertThatThrownBy { loadGoogleUser(googleUser, racingUserRepository) }
+            .isInstanceOf(OAuth2AuthenticationException::class.java)
+            .extracting("error.errorCode")
+            .isEqualTo(ErrorCode.UNAUTHORIZED.name)
+        assertThat(count("SELECT COUNT(*) FROM users WHERE provider_id = ?", googleUser.providerId)).isEqualTo(1L)
+    }
+
     // 실제 서비스는 Google 사용자 정보 API를 호출하므로 응답만 바꿔 끼운 인스턴스로 로그인함
-    private fun loadGoogleUser(user: User) {
+    private fun loadGoogleUser(
+        user: User,
+        userRepository: UserRepository = this.userRepository,
+    ) {
         val service =
             CustomOAuth2UserService(followRepository, userRepository).apply {
                 setRestOperations(googleUserInfoResponse(user))

@@ -2,9 +2,11 @@ package io.waggle.waggleapiserver.security.oauth2
 
 import io.waggle.waggleapiserver.common.exception.BusinessException
 import io.waggle.waggleapiserver.common.exception.ErrorCode
+import io.waggle.waggleapiserver.common.util.logger
 import io.waggle.waggleapiserver.domain.follow.repository.FollowRepository
 import io.waggle.waggleapiserver.domain.user.User
 import io.waggle.waggleapiserver.domain.user.repository.UserRepository
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
@@ -77,14 +79,24 @@ class CustomOAuth2UserService(
                             "Already existing email: $email",
                         )
                     }
-                    userRepository.save(
-                        User(
-                            provider = userInfo.provider,
-                            providerId = userInfo.providerId,
-                            email = email,
-                            profileImageUrl = userInfo.profileImageUrl,
-                        ),
-                    )
+                    // id를 직접 할당해 save만으로는 INSERT가 커밋 때 나가 이 메서드 밖에서 실패함
+                    // 동시 첫 가입의 유니크 위반을 여기서 잡아야 500 대신 로그인 실패로 처리됨
+                    try {
+                        userRepository.saveAndFlush(
+                            User(
+                                provider = userInfo.provider,
+                                providerId = userInfo.providerId,
+                                email = email,
+                                profileImageUrl = userInfo.profileImageUrl,
+                            ),
+                        )
+                    } catch (e: DataIntegrityViolationException) {
+                        logger.warn("Already signed up with ${userInfo.provider}")
+                        throw oauth2AuthenticationException(
+                            ErrorCode.UNAUTHORIZED,
+                            "Already signed up with ${userInfo.provider}",
+                        )
+                    }
                 }
             }
 
