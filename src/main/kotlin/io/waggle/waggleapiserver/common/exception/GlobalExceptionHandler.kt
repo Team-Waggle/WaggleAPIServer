@@ -5,6 +5,7 @@ import io.waggle.waggleapiserver.common.infrastructure.discord.DiscordErrorConte
 import io.waggle.waggleapiserver.common.infrastructure.discord.DiscordWebhookClient
 import jakarta.servlet.http.HttpServletRequest
 import org.hibernate.exception.ConstraintViolationException
+import org.springframework.beans.TypeMismatchException
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpHeaders
@@ -115,7 +116,13 @@ class GlobalExceptionHandler(
         val errors =
             e.bindingResult.allErrors.joinToString(", ") { error ->
                 val fieldName = (error as? FieldError)?.field ?: "unknown"
-                val errorMessage = error.defaultMessage ?: "validation failed"
+                // 타입 변환 실패의 기본 메시지에는 내부 클래스명이 들어 있음
+                val errorMessage =
+                    if (error.contains(TypeMismatchException::class.java)) {
+                        "invalid value"
+                    } else {
+                        error.defaultMessage ?: "validation failed"
+                    }
                 "$fieldName: $errorMessage"
             }
         val errorResponse =
