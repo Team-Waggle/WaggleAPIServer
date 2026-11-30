@@ -62,6 +62,7 @@ class SecurityConfig(
                         "/login/oauth2/**",
                         "/auth/oauth/redeem",
                         "/auth/refresh",
+                        "/auth/logout",
                         "/ws",
                         "/ws-sockjs/**",
                     ).permitAll()
