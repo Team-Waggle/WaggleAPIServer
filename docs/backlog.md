@@ -42,7 +42,6 @@
 | L11 | 동시 refresh 요청이 재사용 탐지에 걸려 로그아웃될 수 있음 | 낮음 | 불필요 |
 | L14 | 선택 약관(마케팅) 동의를 철회할 수 없음 | 낮음 | 필요 (후속) |
 | L19 | 페이지네이션이 없는 목록 API | 낮음 | 일부 필요 |
-| L24 | Spring MVC 예외 응답이 내부 클래스명을 노출하거나 원인을 버림 | 낮음 | 불필요 |
 | L26 | `Recruitment.status`의 `final`로 기동 시 Hibernate 경고 | 낮음 | 불필요 |
 | L27 | 테스트가 통합 테스트 위주이고 테스트가 없는 기능이 있음 | 낮음 | 불필요 |
 | L28 | 쓰이지 않는 코드와 설정 | 낮음 | 불필요 |
@@ -298,13 +297,6 @@
 - **영향**: 항목이 많은 사용자일수록 응답 크기와 쿼리 비용이 선형으로 는다. 지금 규모에서는 급하지 않다.
 - **권장 방향**: `CursorGetQuery`, `CursorResponse`로 `id` 기준 커서를 적용한다. 팔로우 목록은 이미 사용자를 JOIN해 한 번에 읽으므로(`FollowRepository.find*WithCompleteProfile`) 그 쿼리에 커서 조건을 더한다.
 - **프론트**: 팀 모집글 목록은 필요 (동시 배포, 웹 S7). 팔로워, 팔로잉, 내 북마크 목록은 웹이 호출하지 않아 불필요
-
-### L24. Spring MVC 예외 응답이 내부 클래스명을 노출하거나 원인을 버림
-
-- **위치**: `GlobalExceptionHandler`의 `handleExceptionInternal`, `handleMethodArgumentNotValid`
-- **문제**: `handleExceptionInternal`은 원인 없이 상태 문구만 돌려줘서, 요청 본문을 읽지 못한 경우(필수 필드 누락 등) 클라이언트가 어느 필드가 문제인지 알 수 없다. 반대로 `handleMethodArgumentNotValid`는 타입 변환 실패 메시지를 그대로 내보내 `io.waggle...Position` 같은 내부 클래스명이 노출된다. MVC 경로의 5xx는 Discord로 알리지 않는다.
-- **권장 방향**: 400 계열에는 필드명 수준의 안전한 설명을 넣고, 타입 변환 실패는 고정 문구로 바꾼다. 5xx 분기에서도 Discord를 호출한다.
-- **프론트**: 불필요. 응답의 `detail` 문구만 바뀐다
 
 ### L26. `Recruitment.status`의 `final`로 기동 시 Hibernate 경고
 

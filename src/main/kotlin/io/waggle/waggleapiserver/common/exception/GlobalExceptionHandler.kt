@@ -17,6 +17,7 @@ import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.ServletWebRequest
 import org.springframework.web.context.request.WebRequest
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
@@ -149,6 +150,9 @@ class GlobalExceptionHandler(
     ): ResponseEntity<Any> {
         if (statusCode.is5xxServerError) {
             logger.error("Spring MVC exception occurred: ${e.javaClass.simpleName}", e)
+            (request as? ServletWebRequest)?.let {
+                discordWebhookClient?.send(DiscordErrorContext.fromHttp(it.request, e))
+            }
         } else {
             logger.warn("Spring MVC exception occurred: ${e.javaClass.simpleName} - ${e.message}")
         }
