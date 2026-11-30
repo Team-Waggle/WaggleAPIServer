@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -19,6 +20,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
+import tools.jackson.databind.DatabindException
+import tools.jackson.databind.exc.InvalidNullException
 
 @RestControllerAdvice
 class GlobalExceptionHandler(
@@ -155,10 +158,26 @@ class GlobalExceptionHandler(
                 status = statusCode.value(),
                 code = code,
                 message = (statusCode as? HttpStatus)?.reasonPhrase ?: "Request processing failed",
+                detail = (e as? HttpMessageNotReadableException)?.let { describeUnreadableBody(it) },
             )
         return ResponseEntity
             .status(statusCode)
             .headers(headers)
             .body(errorResponse)
+    }
+
+    // 예외 메시지에는 DTO 클래스명이 들어 있어 필드 경로만 꺼냄
+    private fun describeUnreadableBody(e: HttpMessageNotReadableException): String {
+        val cause = e.cause as? DatabindException
+        val field =
+            cause
+                ?.path
+                ?.joinToString("") { reference -> reference.propertyName?.let { ".$it" } ?: "[${reference.index}]" }
+                ?.removePrefix(".")
+        return when {
+            field.isNullOrEmpty() -> "Malformed JSON request"
+            cause is InvalidNullException -> "$field: required"
+            else -> "$field: invalid value"
+        }
     }
 }
